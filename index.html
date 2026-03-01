@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Invasão Espacial: Overdrive</title>
+    <style>
+        :root {
+            --neon-blue: #00d2ff;
+            --neon-green: #2ecc71;
+            --retro-red: #ff4757;
+            --fuego-orange: #f0932b;
+            --space-bg: #020205;
+            --panel-bg: rgba(10, 10, 46, 0.9);
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--space-bg);
+            color: #fff;
+            font-family: var(--font-main);
+            touch-action: none;
+            user-select: none;
+        }
+
+        canvas { display: block; }
+
+        /* Estilização das Sobreposições (Menus) */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+
+        .hidden { opacity: 0; pointer-events: none; display: none !important; }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 3px solid var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue), inset 0 0 10px rgba(0,210,255,0.5);
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        h1 {
+            color: var(--neon-blue);
+            font-size: 28px;
+            text-shadow: 0 0 15px var(--neon-blue);
+            margin-top: 0;
+            letter-spacing: 3px;
+        }
+
+        .game-over-title { color: var(--retro-red); text-shadow: 0 0 15px var(--retro-red); }
+
+        .menu-btn {
+            width: 240px; padding: 15px; margin: 10px 0;
+            background: transparent;
+            border: 2px solid var(--neon-green);
+            color: var(--neon-green);
+            font-size: 16px; font-weight: bold; font-family: var(--font-main);
+            border-radius: 5px; cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        .menu-btn:active {
+            background: var(--neon-green);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-green);
+        }
+
+        .btn-red { border-color: var(--retro-red); color: var(--retro-red); }
+
+        /* HUD */
+        #hud {
+            position: absolute; top: 20px; width: 100%;
+            display: flex; justify-content: center;
+            pointer-events: none; z-index: 50;
+        }
+
+        .hud-panel {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--neon-blue);
+            padding: 8px 15px; border-radius: 5px;
+            text-shadow: 0 0 5px var(--neon-blue);
+            font-size: 18px;
+        }
+
+        #pause-trigger {
+            position: absolute; top: 15px; right: 15px;
+            width: 45px; height: 45px;
+            border: 2px solid #fff; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 60; cursor: pointer;
+            background: rgba(0,0,0,0.4);
+        }
+
+        /* Controles Mobile */
+        #controls-layer {
+            position: absolute; bottom: 30px; width: 100%;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 40px; box-sizing: border-box;
+            z-index: 50;
+        }
+
+        #joy-container {
+            width: 110px; height: 110px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 50%; position: relative;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        #joy-stick {
+            width: 45px; height: 45px;
+            background: var(--neon-blue);
+            border-radius: 50%; position: absolute;
+            top: 31px; left: 31px;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        #fire-btn {
+            width: 90px; height: 90px;
+            background: rgba(255, 71, 87, 0.2);
+            border: 3px solid var(--retro-red);
+            border-radius: 50%;
+            color: var(--retro-red); font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="hud-panel">SCORE: <span id="score-val">0000</span></div>
+    </div>
+    <div id="pause-trigger" onclick="togglePause()">||</div>
+
+    <div id="main-menu" class="overlay">
+        <div class="panel">
+            <h1>INVASÃO ESPACIAL</h1>
+            <button class="menu-btn" onclick="startGame()">Iniciar Jogo</button>
+            <button class="menu-btn" onclick="showOverlay('settings-menu')">Configurações</button>
+        </div>
+    </div>
+
+    <div id="settings-menu" class="overlay hidden">
+        <div class="panel">
+            <h1>SISTEMAS</h1>
+            <p>Dificuldade: <span id="diff-val" style="color:var(--neon-green)">Normal</span></p>
+            <input type="range" min="1" max="3" value="2" id="diff-slider" onchange="updateDiff()" style="width:100%">
+            <button class="menu-btn" onclick="hideOverlays()">Voltar</button>
+        </div>
+    </div>
+
+    <div id="pause-menu" class="overlay hidden">
+        <div class="panel">
+            <h1>PAUSADO</h1>
+            <button class="menu-btn" onclick="togglePause()">Retomar</button>
+            <button class="menu-btn btn-red" onclick="location.reload()">Sair</button>
+        </div>
+    </div>
+
+    <div id="game-over-screen" class="overlay hidden">
+        <div class="panel">
+            <h1 class="game-over-title">NAVE ABATIDA!</h1>
+            <p id="final-score">SCORE: 0000</p>
+            <button class="menu-btn" onclick="location.reload()">Reiniciar</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="controls-layer" class="hidden">
+        <div id="joy-container"><div id="joy-stick"></div></div>
+        <div id="fire-btn">FOGO</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        
+        let width, height;
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Estado do Jogo
+        let gameActive = false, isGameOver = false, pausado = false;
+        let pontos = 0, dificuldade = 0.04;
+        let nave = { x: 0, y: 0, w: 30, h: 30, speed: 7, vx: 0, vy: 0 };
+        let meteoros = [], tiros = [], fogo = [], estrelas = [];
+        let moveDir = { x: 0, y: 0 };
+
+        // Inicializar Estrelas
+        for(let i=0; i<80; i++) {
+            estrelas.push({ x: Math.random()*width, y: Math.random()*height, r: Math.random()*1.5, v: Math.random()*0.5 + 0.1 });
+        }
+
+        function startGame() {
+            document.getElementById("main-menu").classList.add("hidden");
+            document.getElementById("controls-layer").classList.remove("hidden");
+            nave.x = width/2; nave.y = height * 0.8;
+            gameActive = true;
+            loop();
+        }
+
+        function showOverlay(id) { document.getElementById(id).classList.remove("hidden"); }
+        function hideOverlays() { document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden')); }
+        function togglePause() {
+            if(!gameActive || isGameOver) return;
+            pausado = !pausado;
+            document.getElementById("pause-menu").classList.toggle("hidden");
+        }
+
+        function updateDiff() {
+            const val = document.getElementById("diff-slider").value;
+            dificuldade = val == 1 ? 0.02 : val == 2 ? 0.04 : 0.07;
+            document.getElementById("diff-val").innerText = ["Fácil", "Normal", "Difícil"][val-1];
+        }
+
+        // Joystick
+        const joyStick = document.getElementById("joy-stick");
+        const joyContainer = document.getElementById("joy-container");
+        joyContainer.addEventListener("touchmove", e => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = joyContainer.getBoundingClientRect();
+            const centerX = rect.left + rect.width/2, centerY = rect.top + rect.height/2;
+            let dx = touch.clientX - centerX, dy = touch.clientY - centerY;
+            const dist = Math.sqrt(dx*dx + dy*dy), max = 35;
+            if (dist > max) { dx *= max/dist; dy *= max/dist; }
+            joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+            moveDir = { x: dx/max, y: dy/max };
+        });
+        joyContainer.addEventListener("touchend", () => {
+            joyStick.style.transform = `translate(0,0)`;
+            moveDir = { x: 0, y: 0 };
+        });
+
+        document.getElementById("fire-btn").addEventListener("touchstart", e => { e.preventDefault(); atirar(); });
+
+        function atirar() {
+            if(!gameActive || pausado || isGameOver) return;
+            tiros.push({ x: nave.x, y: nave.y - 15, v: 12 });
+        }
+
+        function criarFogo(x, y) {
+            for(let i=0; i<3; i++) {
+                fogo.push({ x: x, y: y, vx: (Math.random()-0.5)*2, vy: Math.random()*2+1, life: 1.0, cor: Math.random() > 0.5 ? "#ff4757" : "#f0932b" });
+            }
+        }
+
+        function loop() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Fundo
+            ctx.fillStyle = "white";
+            estrelas.forEach(s => {
+                if(!pausado) s.y += s.v;
+                if(s.y > height) s.y = 0;
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+            });
+
+            if (!pausado) {
+                if (!isGameOver) {
+                    nave.x = Math.max(20, Math.min(width-20, nave.x + moveDir.x * nave.speed));
+                    nave.y = Math.max(20, Math.min(height-20, nave.y + moveDir.y * nave.speed));
+
+                    if(Math.random() < dificuldade) {
+                        let r = Math.random()*20+15;
+                        let pts = [];
+                        for(let i=0; i<8; i++) {
+                            let a = (i/8)*Math.PI*2;
+                            let d = r * (0.8 + Math.random()*0.4);
+                            pts.push({x: Math.cos(a)*d, y: Math.sin(a)*d});
+                        }
+                        meteoros.push({ x: Math.random()*width, y: -50, r: r, pts: pts, v: Math.random()*3+2 });
+                    }
+                } else {
+                    criarFogo(nave.x, nave.y);
+                }
+
+                fogo.forEach((p, i) => {
+                    p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+                    if(p.life <= 0) fogo.splice(i, 1);
+                });
+
+                tiros.forEach((t, i) => {
+                    t.y -= t.v;
+                    if(t.y < 0) tiros.splice(i, 1);
+                });
+
+                meteoros.forEach((m, i) => {
+                    if(!isGameOver) m.y += m.v;
+                    tiros.forEach((t, ti) => {
+                        if(Math.hypot(t.x - m.x, t.y - m.y) < m.r) {
+                            meteoros.splice(i, 1); tiros.splice(ti, 1);
+                            pontos += 100;
+                            document.getElementById("score-val").innerText = pontos.toString().padStart(4, '0');
+                        }
+                    });
+                    if(!isGameOver && Math.hypot(nave.x - m.x, nave.y - m.y) < m.r + 15) {
+                        isGameOver = true;
+                        document.getElementById("final-score").innerText = "SCORE FINAL: " + pontos;
+                        setTimeout(() => showOverlay("game-over-screen"), 1500);
+                    }
+                    if(m.y > height + 50) meteoros.splice(i, 1);
+                });
+            }
+
+            // Desenho
+            tiros.forEach(t => {
+                ctx.fillStyle = "#2ecc71";
+                ctx.fillRect(t.x-2, t.y, 4, 15);
+            });
+
+            meteoros.forEach(m => {
+                ctx.fillStyle = "#7f8c8d";
+                ctx.beginPath();
+                m.pts.forEach((p, i) => i === 0 ? ctx.moveTo(m.x+p.x, m.y+p.y) : ctx.lineTo(m.x+p.x, m.y+p.y));
+                ctx.closePath(); ctx.fill();
+            });
+
+            fogo.forEach(p => {
+                ctx.globalAlpha = p.life; ctx.fillStyle = p.cor;
+                ctx.fillRect(p.x, p.y, 6, 6);
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Nave Neon
+            ctx.strokeStyle = isGameOver ? "#444" : "#00d2ff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(nave.x, nave.y - 20);
+            ctx.lineTo(nave.x + 15, nave.y + 10);
+            ctx.lineTo(nave.x - 15, nave.y + 10);
+            ctx.closePath(); ctx.stroke();
+
+            requestAnimationFrame(loop);
+        }
+    </script>
+</body>
+</html>
